@@ -4,6 +4,9 @@
 
 这一版只是**静态前端底层**，没有后端、没有账号、没有真实 AI 判卷。
 
+- 线上地址：https://rikusankun.github.io/vibe-pipeline/
+- 仓库地址：https://github.com/rikusankun/vibe-pipeline
+
 ---
 
 ## 目录
