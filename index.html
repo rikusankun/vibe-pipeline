@@ -316,6 +316,45 @@ h1.hero-h{
 }
 .panel-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:20px;flex-wrap:wrap}
 
+/* ===== 6.5 模式切换 / 体检专用 ===== */
+.hero-alt{
+  margin-top:14px;border:1px solid #2a2f3c;background:rgba(255,255,255,.02);color:#c3c8db;
+  font-size:13.5px;padding:9px 18px;border-radius:9px;cursor:pointer;transition:.16s;
+}
+.hero-alt:hover{border-color:#3d4459;color:#fff}
+.dual{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:26px}
+
+.mode-switch{display:flex;gap:4px;background:#f1f2f7;border-radius:10px;padding:3px;margin-bottom:12px}
+.mode-switch button{
+  flex:1;border:0;background:none;font-size:12.5px;padding:7px 4px;border-radius:8px;
+  cursor:pointer;color:var(--muted);transition:.15s;font-family:inherit;
+}
+.mode-switch button.on{background:#fff;color:var(--ink);font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.09)}
+
+.stack-in{display:flex;gap:8px}
+.stack-in input{
+  flex:1;min-width:0;border:1px solid var(--line);border-radius:9px;padding:11px 12px;
+  font-family:var(--mono);font-size:12.8px;outline:0;background:#fcfcfd;
+}
+.stack-in input:focus{border-color:#b7b7f0;background:#fff}
+.stack-status{font-size:12.5px;color:var(--muted);margin-top:10px;min-height:20px;line-height:1.6}
+.stack-result{border:1px solid var(--line);border-radius:10px;padding:15px;margin-top:12px;background:#fbfbfd}
+.stack-kind{font-weight:700;font-size:15px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.stack-chip{font-size:11.5px;background:var(--accent-soft);color:var(--accent);padding:2px 8px;border-radius:6px;font-weight:700}
+.stack-reasons{margin:10px 0 0;padding-left:18px;font-size:13px;color:var(--ink-2);line-height:1.8}
+.stack-manual{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.chip{
+  border:1px solid var(--line);background:#fff;border-radius:99px;padding:7px 15px;
+  font-size:13px;cursor:pointer;transition:.15s;color:var(--ink-2);font-family:inherit;
+}
+.chip:hover{border-color:#c9cbd6}
+.chip.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:700}
+
+.lv{font-size:10.5px;font-weight:700;padding:1.5px 6px;border-radius:5px;margin-right:8px;flex:0 0 auto;letter-spacing:.02em}
+.lv.p0{background:var(--danger-soft);color:var(--danger)}
+.lv.p1{background:var(--warn-soft);color:var(--warn)}
+.lv.p2{background:#eef0f5;color:#6b7180}
+
 /* ===== 7. 标准页 / 关于 ===== */
 .doc{max-width:780px;margin:0 auto;padding:48px 20px 80px}
 .doc h1{font-size:30px;letter-spacing:-.025em;margin:0 0 10px;font-weight:900}
@@ -423,7 +462,7 @@ const CONFIG = {
 };
 
 /* ---------- 1. 八步流水线数据 ---------- */
-const STEPS = [
+const SCRATCH_STEPS = [
   {
     id: 's1',
     title: '把想法说清楚',
@@ -681,21 +720,171 @@ README 里不要出现「本项目采用先进架构」这类空话。`,
   }
 ];
 
+/* ---------- 1.5 体检线（半路来的项目） ----------
+   和主线共用同一个渲染器与判定器，差别只有两点：
+   1. 检查项带等级 P0/P1/P2，只有 P0 阻塞，P1/P2 只记录；
+   2. 第一关是技术栈识别（纯前端规则 + 读公开仓库），不用回答任何技术问题。
+   走完可以带着诊断报告合流回主线第 6 关。 */
+const AUDIT_STEPS = [
+  {
+    id: 'a1',
+    title: '先认清它是什么',
+    brief: '贴个仓库链接，自动判断技术类型',
+    time: '2 分钟',
+    custom: 'stack',
+    goal: '体检不看情怀，先看事实：这是纯静态页面、组件化前端，还是带后端。判定标准会跟着这个结果变。',
+    prompt: '',
+    submits: [],
+    rubric: ['已经得出技术类型（自动识别或手动选择都行）', '确认了这个结果'],
+    remedy: '还没确认技术类型。贴一个公开仓库链接自动读，或者直接手动选一个。'
+  },
+  {
+    id: 'a2',
+    title: '它还能不能跑',
+    brief: '跑不起来的项目，后面所有体检都是空谈',
+    time: '20 分钟',
+    goal: '这一关只回答一个问题：它现在能不能启动。这是唯一一个跑不通就没法往下走的环节。',
+    prompt:
+`我在接手一个已经有代码的项目，现在要确认它还能不能跑起来。
+
+技术类型：{{stackName}}
+
+下面是这个项目的启动相关文件 / 目录结构：
+{{把 package.json、README 的启动部分，或者文件列表粘在这里}}
+
+只回答三件事，不要讲原理：
+1. 启动命令：逐条列，一条一行，等我说「好了」再给下一条。
+2. 启动成功的标志：屏幕上应该出现什么。
+3. 起不来的前三个原因：按可能性排序，每个一句话说怎么确认。`,
+    submits: [
+      { key: 'out', label: '启动命令 + 实际运行结果', hint: '贴终端最后 20 行，有报错就贴报错', rows: 6 }
+    ],
+    rubric: [
+      { text: '项目能启动，终端没有红色报错', level: 'P0' },
+      { text: '知道启动成功的标志是什么', level: 'P1' },
+      { text: '启动命令被记录了下来', level: 'P2' }
+    ],
+    remedy: 'P0 没过：{item}。先别管别的。把完整报错贴回给 AI，只说一句：照着这个报错修，一次只改一处，改完告诉我改了什么。'
+  },
+  {
+    id: 'a3',
+    title: '结构看得懂吗',
+    brief: '入口在哪、文件乱不乱、有没有说明',
+    time: '20 分钟',
+    goal: '项目好不好的第一个信号不是代码多不多，是别人接手后 30 分钟内知道从哪读起。',
+    prompt:
+`我要评估这个项目的结构。请以「刚接手的人」的视角回答，只报事实，不要评价代码风格。
+
+项目文件列表：
+{{把目录结构粘在这里，GitHub 页面复制也行}}
+
+回答四件事：
+1. 入口文件是哪个？我从哪个文件开始读，能最快看懂它在干嘛。
+2. 有没有一眼看不出用途的文件或文件夹？列出来。
+3. 如果我要在 30 分钟内搞懂它，阅读顺序是什么（最多 5 步）。
+4. 缺什么：README、运行说明、配置示例，缺哪个就写哪个，不缺写「无」。`,
+    submits: [
+      { key: 'out', label: 'AI 的结构分析', hint: '入口 + 可疑文件 + 阅读顺序', rows: 6 },
+      { key: 'doubt', label: '你自己看完还是蒙的地方', hint: '写「没有」也可以', rows: 2 }
+    ],
+    rubric: [
+      { text: '能指出唯一的入口文件', level: 'P0' },
+      { text: '有 README 或至少一句项目说明', level: 'P1' },
+      { text: '没有超过三层还在继续嵌套的目录', level: 'P1' },
+      { text: '文件名能看出用途', level: 'P2' }
+    ],
+    remedy: 'P0 没过：{item}。先只解决入口问题，问 AI 一句：这个项目从哪个文件启动？只回答文件名和一句话说明。'
+  },
+  {
+    id: 'a4',
+    title: '风险扫描',
+    brief: '密钥、注入、边界，只挑会真出事的',
+    time: '20 分钟',
+    goal: '体检里最值钱的一关。普通人做出来的项目翻车基本都在这几处。',
+    prompt:
+`切换身份：你是代码安全审查者。只报问题，不要任何评价性语句。
+
+技术类型：{{stackName}}
+要检查的代码：
+{{把主要文件贴进来，或者先让 AI 读你的仓库}}
+
+按四项检查，逐项输出，没问题就写「无」：
+1. 凭据：有没有把 API key、数据库密码、token 直接写在代码里？
+2. 注入：用户输入有没有被直接当 HTML 插进页面（innerHTML / v-html / dangerouslySetInnerHTML）？
+3. 报错：请求失败或数据为空时，用户看到的是提示还是白屏？
+4. 边界：空输入、超长输入、连续快速点击，会不会崩或者重复提交？
+
+每条给：等级（P0 会出事 / P1 影响体验 / P2 有空再说）、文件与位置、一句话修法。`,
+    submits: [
+      { key: 'out', label: '扫描结果', hint: '四项结论 + 等级 + 位置 + 修法', rows: 8 }
+    ],
+    rubric: [
+      { text: '确认没有写死的密钥或密码', level: 'P0' },
+      { text: '确认用户输入没有被直接当 HTML 渲染', level: 'P0' },
+      { text: '失败时有提示，不是一片白屏', level: 'P1' },
+      { text: '空输入和连续点击不会崩', level: 'P1' }
+    ],
+    remedy: 'P0 没过：{item}。这是必须修的。让 AI 只改这一处，改完说清楚：改前什么样、改后什么样、怎么验证。'
+  },
+  {
+    id: 'a5',
+    title: '出一份诊断报告',
+    brief: '把问题分级排队，决定先修哪个',
+    time: '15 分钟',
+    goal: '体检的出口不是一张问题清单，是一个能照着做的修复顺序。',
+    prompt:
+`把我这次体检的所有发现整理成一份修复清单。
+
+要求：
+1. 按 P0（必须修，会出事）/ P1（该修，影响体验）/ P2（有空再说）分级。
+2. 每条包含：问题一句话、位置、修法一句话、改动范围（小 / 中 / 大）。
+3. 给出修复顺序：先修哪个、为什么。P0 内部也要排序。
+4. 最后一行写：这一轮一共 N 个 P0、M 个 P1、K 个 P2。
+
+不要出现「整体质量不错」这类评价。`,
+    submits: [
+      { key: 'out', label: '修复清单全文', hint: '分级 + 顺序 + 最后的计数行', rows: 9 }
+    ],
+    rubric: [
+      { text: '问题按 P0 / P1 / P2 分好了级', level: 'P0' },
+      { text: '每条都有一句话修法', level: 'P0' },
+      { text: '给出了修复顺序', level: 'P1' },
+      { text: '最后有 P0 / P1 / P2 的数量统计', level: 'P2' }
+    ],
+    remedy: 'P0 没过：{item}。按原格式补全这一项，已经合格的部分不要重写。'
+  }
+];
+
+const MODES = { scratch: SCRATCH_STEPS, audit: AUDIT_STEPS };
+let STEPS = MODES.scratch;   // 当前生效的关卡集合，模式切换时整体替换
+const STACK_NAMES = { static: '纯静态页面', component: '组件化前端', server: '带后端' };
+
 /* ---------- 2. 状态 ---------- */
 const KEY = CONFIG.storageKey;
 function loadState(){
-  let base = { project: '', current: 0, started: false, steps: {} };
+  let base = { project: '', mode: 'scratch', current: 0, cur: { scratch: 0, audit: 0 }, started: false, steps: {}, stack: { kind:'', confidence:'', reasons:[], repo:'', confirmed:false }, handoff: '' };
   try{
     const raw = localStorage.getItem(KEY);
     if(raw) base = Object.assign(base, JSON.parse(raw));
   }catch(e){ /* 隐私模式或损坏数据，忽略 */ }
-  STEPS.forEach(s=>{ if(!base.steps[s.id]) base.steps[s.id] = { status:'locked', out:'', doubt:'', err:'', check:'', readme:'', checks:{}, verdict:null }; });
-  if(base.started) base.steps[STEPS[0].id].status = base.steps[STEPS[0].id].status === 'locked' ? 'active' : base.steps[STEPS[0].id].status;
+  base.cur = base.cur || { scratch: 0, audit: 0 };
+  base.stack = base.stack || { kind:'', confidence:'', reasons:[], repo:'', confirmed:false };
+  [...SCRATCH_STEPS, ...AUDIT_STEPS].forEach(s=>{
+    if(!base.steps[s.id]) base.steps[s.id] = { status:'locked', out:'', doubt:'', err:'', check:'', readme:'', checks:{}, verdict:null };
+  });
+  STEPS = MODES[base.mode] || MODES.scratch;
+  if(base.started){
+    const first = STEPS[0].id;
+    if(base.steps[first].status === 'locked') base.steps[first].status = 'active';
+  }
   return base;
 }
 let state = loadState();
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
-function passedCount(){ return STEPS.filter(s=>state.steps[s.id].status==='passed').length; }
+function passedCount(set){
+  const arr = set === 'scratch' ? SCRATCH_STEPS : (set === 'audit' ? AUDIT_STEPS : STEPS);
+  return arr.filter(s=>state.steps[s.id].status==='passed').length;
+}
 
 /* ---------- 3. 路由 ---------- */
 const ROUTES = [
@@ -714,6 +903,7 @@ function renderNav(){
 }
 function route(){
   const h = (location.hash || '#/').split('?')[0];
+  STEPS = MODES[state.mode] || MODES.scratch;
   renderNav();
   const app = document.getElementById('app');
   if(h === '#/flow'){ app.innerHTML = viewFlow(); bindFlow(); }
@@ -726,7 +916,7 @@ window.addEventListener('hashchange', route);
 
 /* ---------- 4. 首页 ---------- */
 function viewHome(){
-  const done = passedCount();
+  const done = passedCount('scratch');
   return `
   <div class="view">
     <section class="hero">
@@ -739,11 +929,12 @@ function viewHome(){
           <button class="btn-hero" type="submit">开始第一关</button>
         </form>
         <p class="hero-note">不用注册 · 进度存在你自己浏览器 · 随时可以重来</p>
+        <button class="hero-alt" onclick="startAudit()">已经有项目了 → 先做个体检</button>
       </div>
       <div class="hero-stats">
-        <div class="stat"><b>8</b><span>道关卡</span></div>
-        <div class="stat"><b>${done}/8</b><span>你的进度</span></div>
-        <div class="stat"><b>0</b><span>行代码要你写</span></div>
+        <div class="stat"><b>8</b><span>从零主线关卡</span></div>
+        <div class="stat"><b>5</b><span>体检关卡</span></div>
+        <div class="stat"><b>${done}/8</b><span>主线进度</span></div>
         <div class="stat"><b>1</b><span>条能发出去的链接</span></div>
       </div>
     </section>
@@ -775,13 +966,20 @@ function viewHome(){
         <p class="lead">每关三步：复制指令 → 交给你的 AI → 贴回结果。判定通过才解锁下一关。</p>
       </div>
       <div class="rail-overview">
-        ${STEPS.map((s,i)=>`
+        ${SCRATCH_STEPS.map((s,i)=>`
           <div class="ov-item">
             <span class="bar"></span>
             <span class="n">0${i+1} · ${s.time}</span>
             <span class="t">${s.title}</span>
             <span class="d">${s.brief}</span>
           </div>`).join('')}
+      </div>
+      <div class="cta" style="margin-top:16px;padding:24px 26px;">
+        <div>
+          <h2 style="font-size:19px">手上已经有项目了？</h2>
+          <p>体检线只有 5 关：认清技术类型 → 能不能跑 → 结构 → 风险 → 出诊断报告。查完带着修复清单回到主线继续。</p>
+        </div>
+        <button class="btn-primary" onclick="startAudit()">开始体检 →</button>
       </div>
     </section>
 
@@ -814,42 +1012,62 @@ function viewHome(){
 }
 function bindHome(){ /* 首页暂无额外绑定 */ }
 function startProject(e){
-  e.preventDefault();
-  const v = (document.getElementById('hero-input').value || '').trim();
+  if(e && e.preventDefault) e.preventDefault();
+  const inp = document.getElementById('hero-input');
+  const v = inp ? inp.value.trim() : (state.project || '').trim();
   state.project = v || '我还没想好，你先问我';
-  if(!state.started){ state.started = true; state.current = 0; }
-  const s1 = state.steps[STEPS[0].id];
-  if(s1.status === 'locked') s1.status = 'active';
+  state.mode = 'scratch'; STEPS = MODES.scratch;
+  state.started = true;
+  if(state.steps['s1'].status === 'locked') state.steps['s1'].status = 'active';
+  state.current = Math.min(state.cur.scratch || 0, MODES.scratch.length - 1);
   save();
   location.hash = '#/flow';
+  route();
+}
+function startAudit(){
+  state.mode = 'audit'; STEPS = MODES.audit;
+  state.started = true;
+  if(state.steps['a1'].status === 'locked') state.steps['a1'].status = 'active';
+  state.current = Math.min(state.cur.audit || 0, MODES.audit.length - 1);
+  save();
+  location.hash = '#/flow';
+  route();
 }
 
 /* ---------- 5. 流水线视图 ---------- */
 function viewFlow(){
   if(!state.started){
-    return `<div class="doc" style="text-align:center;padding-top:90px">
-      <h1>还没开始</h1>
-      <p class="sub">先在首页写一句你想做什么，第一关才会有内容。</p>
-      <button class="btn-primary" style="background:#14161d;color:#fff" onclick="location.hash='#/'">回首页填一句</button>
+    return `<div class="doc" style="text-align:center;padding-top:80px">
+      <h1>先选一条线</h1>
+      <p class="sub">从零做一个新项目，或者把手上已有的项目先体检一遍。两条线进度分开存，随时可以换。</p>
+      <div class="dual">
+        <button class="btn-primary" style="background:#14161d;color:#fff" onclick="startProject()">从零开始做</button>
+        <button class="btn-ghost" onclick="startAudit()">给已有项目做体检</button>
+      </div>
     </div>`;
   }
   const idx = Math.min(state.current, STEPS.length-1);
   const step = STEPS[idx];
   const st = state.steps[step.id];
   const pct = Math.round(passedCount()/STEPS.length*100);
+  const projLabel = state.mode==='audit' ? (state.stack.repo || '还没填仓库') : (state.project || '还没命名项目');
 
   return `
   <div class="view wrap">
     <div class="flow">
       <aside class="side">
-        <div class="side-title">流水线</div>
-        <div class="side-proj" title="${esc(state.project)}">${esc(state.project)}</div>
+        <div class="side-title">当前模式</div>
+        <div class="mode-switch">
+          <button class="${state.mode==='scratch'?'on':''}" onclick="switchMode('scratch')">从零开始</button>
+          <button class="${state.mode==='audit'?'on':''}" onclick="switchMode('audit')">项目体检</button>
+        </div>
+        <div class="side-proj" title="${esc(projLabel)}">${esc(projLabel)}</div>
         <div class="progress"><i style="width:${pct}%"></i></div>
         <div class="step-list">
           ${STEPS.map((s,i)=>{
             const ss = state.steps[s.id].status;
-            const cls = ['step-item', i===idx?'on':'', ss==='passed'?'passed':''].join(' ').trim();
-            const mark = ss==='passed' ? '✓' : (i+1);
+            const cls = ['step-item', i===idx?'on':'', ss==='passed'?'passed':'', ss==='skipped'?'skipped':''].join(' ').trim();
+            const mark = ss==='passed' ? '✓' : (ss==='skipped' ? '–' : (i+1));
             return `<button class="${cls}" onclick="gotoStep(${i})">
               <span class="dot">${mark}</span><span class="lbl">${s.title}</span>
             </button>`;
@@ -872,6 +1090,7 @@ function viewFlow(){
         </div>
         <div class="panel-goal">${step.goal}</div>
 
+        ${step.custom==='stack' ? stackPanelHTML() : `
         <!-- ① 指令 -->
         <div class="block">
           <div class="block-head">
@@ -912,11 +1131,13 @@ function viewFlow(){
           <div class="block-body">
             <ul class="rubric">
               ${step.rubric.map((r,i)=>{
+                const text = typeof r==='string' ? r : r.text;
+                const lv = typeof r==='string' ? '' : (r.level||'');
                 const ck = st.checks && st.checks[i] ? 'ck' : '';
                 const on = st.checks && st.checks[i] ? 'checked' : '';
                 return `<li class="${ck}" onclick="toggleCheck(event,'${step.id}',${i})">
                   <input type="checkbox" ${on} tabindex="-1">
-                  <span>${r}</span>
+                  <span>${lv?`<span class="lv ${lv.toLowerCase()}">${lv}</span>`:''}${text}</span>
                 </li>`;
               }).join('')}
             </ul>
@@ -925,17 +1146,19 @@ function viewFlow(){
               <span class="note">判定依据只有两样：你勾了哪几条、证据有没有填。填「很好」「已完成」这种不算证据。</span>
             </div>
           </div>
-        </div>
+        </div>`}
 
         <div id="verdict-${step.id}">${renderVerdict(step, st)}</div>
 
         <div class="panel-foot">
           <button class="btn-ghost" ${idx===0?'disabled':''} onclick="gotoStep(${idx-1})">← 上一关</button>
-          <button class="btn-primary" style="background:#14161d;color:#fff"
-            ${st.status==='passed' && idx<STEPS.length-1 ? '' : 'disabled'}
-            onclick="gotoStep(${idx+1})">
-            ${idx===STEPS.length-1 ? '已是最后一关' : '下一关 →'}
-          </button>
+          ${state.mode==='audit' && idx===STEPS.length-1 && st.status==='passed'
+            ? `<button class="btn-primary" style="background:#14161d;color:#fff" onclick="handoffToScratch()">带着修复清单进入主线 →</button>`
+            : `<button class="btn-primary" style="background:#14161d;color:#fff"
+                ${st.status==='passed' && idx<STEPS.length-1 ? '' : 'disabled'}
+                onclick="gotoStep(${idx+1})">
+                ${idx===STEPS.length-1 ? '已是最后一关' : '下一关 →'}
+              </button>`}
         </div>
       </section>
     </div>
@@ -947,13 +1170,14 @@ function renderVerdict(step, st){
   const v = st.verdict;
   if(!v) return '';
   const failed = v.items.filter(i=>!i.pass);
+  const p0fail = failed.filter(i=>i.level==='P0');
   const head = v.passed
-    ? `<div class="verdict pass"><div class="verdict-head">✓ 通过 · ${v.items.length - failed.length}/${v.items.length} 项达标</div>`
-    : `<div class="verdict fail"><div class="verdict-head">✗ 未通过 · ${failed.length} 项没过</div>`;
+    ? `<div class="verdict pass"><div class="verdict-head">✓ ${p0fail.length?'':'通过'} · ${v.items.length - failed.length}/${v.items.length} 项达标${p0fail.length?'':'，无阻塞项'}</div>`
+    : `<div class="verdict fail"><div class="verdict-head">✗ 不能放行 · ${p0fail.length ? p0fail.length + ' 项 P0 没过' : failed.length + ' 项没过'}</div>`;
   return `${head}
     <div class="verdict-body">
       <ul class="vlist">
-        ${v.items.map(i=>`<li><span class="mk ${i.pass?'ok':'no'}">${i.pass?'✓':'✗'}</span><span>${i.text}</span></li>`).join('')}
+        ${v.items.map(i=>`<li><span class="mk ${i.pass?'ok':'no'}">${i.pass?'✓':'✗'}</span><span>${i.level?`<span class="lv ${i.level.toLowerCase()}">${i.level}</span>`:''}${i.text}</span></li>`).join('')}
       </ul>
       ${failed.length ? `
         <div class="remedy">
@@ -962,6 +1186,8 @@ function renderVerdict(step, st){
           <button class="btn-ghost" style="margin-top:8px;font-size:12.5px;padding:7px 12px" onclick="copyText(document.getElementById('remedy-${step.id}').textContent, this)">复制补救指令</button>
         </div>` : `
         <p style="margin:14px 0 0;font-size:13.5px;color:var(--success)">这一关的产出可以作为下一关的输入。继续。</p>`}
+      ${v.passed && failed.length ? `
+        <p style="margin:14px 0 0;font-size:13px;color:var(--warn)">不阻塞，但请把这几项记进最后的诊断报告里，别弄丢。</p>` : ''}
     </div>
   </div>`;
 }
@@ -969,20 +1195,31 @@ function renderVerdict(step, st){
 function judge(stepId){
   const step = STEPS.find(s=>s.id===stepId);
   const st = state.steps[stepId];
-  const items = step.rubric.map((text,i)=>({ text, pass: !!(st.checks && st.checks[i]) }));
+  const items = step.rubric.map((r,i)=>({
+    text: typeof r==='string' ? r : r.text,
+    level: typeof r==='string' ? '' : (r.level || ''),
+    pass: !!(st.checks && st.checks[i])
+  }));
 
-  // 证据检查：主产出字段必须有实质内容
-  const main = st[step.submits[0].key] || '';
-  const evidenceOk = main.trim().length >= 15;
-  if(!evidenceOk){
-    items.push({ text:'提交了实质内容（不少于 15 个字，不能只写「好了」）', pass:false });
+  // 证据检查：有交作业字段的关卡，主产出必须有实质内容
+  if(step.submits && step.submits.length){
+    const main = st[step.submits[0].key] || '';
+    if(main.trim().length < 15){
+      items.push({ text:'提交了实质内容（不少于 15 个字，不能只写「好了」）', level:'P0', pass:false });
+    }
   }
 
-  const passed = items.every(i=>i.pass);
-  const firstFail = items.findIndex(i=>!i.pass);
+  // 分级：体检关卡只有 P0 阻塞，P1/P2 记录不拦截；主线关卡没有等级，按全过算
+  const blockers = items.filter(i=>i.level === 'P0');
+  const passed = blockers.length ? blockers.every(i=>i.pass) : items.every(i=>i.pass);
+  let firstFail = items.findIndex(i=>!i.pass);
+  if(blockers.length){
+    const p0i = items.findIndex(i=>!i.pass && i.level==='P0');
+    if(p0i >= 0) firstFail = p0i;
+  }
   const remedy = passed ? '' : step.remedy
     .replace('{n}', String(firstFail + 1))
-    .replace('{item}', items[firstFail].text);
+    .replace('{item}', firstFail >= 0 ? items[firstFail].text : '');
 
   st.verdict = { passed, items, remedy, at: Date.now() };
 
@@ -1017,20 +1254,165 @@ function gotoStep(i){
   const st = state.steps[target];
   if(st.status === 'locked'){
     // 只能从已通过的那一关往后走一格
-    const prevPassed = i>0 && state.steps[STEPS[i-1].id].status === 'passed';
-    if(!prevPassed) return;
+    const prev = i>0 ? state.steps[STEPS[i-1].id].status : '';
+    if(prev !== 'passed' && prev !== 'skipped') return;
     st.status = 'active';
   }
   state.current = i;
+  state.cur = state.cur || {};
+  state.cur[state.mode] = i;
   save();
   route();
+}
+function switchMode(m){
+  if(m === state.mode) return;
+  state.cur = state.cur || {};
+  state.cur[state.mode] = state.current;
+  state.mode = m;
+  STEPS = MODES[m] || MODES.scratch;
+  state.started = true;
+  state.current = Math.min(state.cur[m] || 0, STEPS.length - 1);
+  if(state.steps[STEPS[0].id].status === 'locked') state.steps[STEPS[0].id].status = 'active';
+  save();
+  route();
+}
+/* 体检走完 → 带着修复清单回到主线第 6 关（逐个功能修） */
+function handoffToScratch(){
+  const report = (state.steps['a5'].out || '').trim();
+  state.handoff = report;
+  state.mode = 'scratch';
+  STEPS = MODES.scratch;
+  const target = STEPS.findIndex(s=>s.id === 's6');
+  ['s1','s2','s3','s4','s5'].forEach(id=>{
+    if(state.steps[id].status !== 'passed') state.steps[id].status = 'skipped';
+  });
+  if(state.steps['s6'].status === 'locked') state.steps['s6'].status = 'active';
+  state.current = target < 0 ? 0 : target;
+  state.cur = state.cur || {};
+  state.cur.scratch = state.current;
+  save();
+  location.hash = '#/flow';
+  route();
+}
+
+/* ---------- 7.5 技术栈识别（纯前端，无后端） ---------- */
+function stackPanelHTML(){
+  const s = state.stack || {};
+  return `
+  <div class="block">
+    <div class="block-head">
+      <span class="idx">1</span><h3>先认清它是什么</h3>
+      <span class="hint">不用回答任何技术问题</span>
+    </div>
+    <div class="block-body">
+      <div class="field">
+        <label for="repo-input">贴一个 GitHub 仓库地址<span class="sub">公开仓库能自动读，私有仓库请手动选</span></label>
+        <div class="stack-in">
+          <input type="text" id="repo-input" placeholder="https://github.com/用户名/仓库名" value="${esc(s.repo||'')}">
+          <button class="btn-ghost" onclick="runDetect()">识别</button>
+        </div>
+      </div>
+      <div class="stack-status" id="stack-status">${s.kind ? '已得出判断，下面可以改。' : '没有仓库也能做：下面手动选一个，或者问 AI「这个项目属于纯静态页面 / 组件化前端 / 带后端 里的哪一种」。'}</div>
+      ${s.kind ? `
+      <div class="stack-result">
+        <div class="stack-kind">判断结果：${STACK_NAMES[s.kind]} <span class="stack-chip">${esc(s.confidence||'')}</span></div>
+        <ul class="stack-reasons">${(s.reasons||[]).map(r=>`<li>${esc(r)}</li>`).join('')}</ul>
+      </div>` : ''}
+      <div class="stack-manual">
+        ${Object.keys(STACK_NAMES).map(k=>`<button class="chip ${s.kind===k?'on':''}" onclick="pickStack('${k}')">${STACK_NAMES[k]}</button>`).join('')}
+      </div>
+      <div class="judge-bar" style="margin-top:16px">
+        <button class="btn-primary" style="background:#14161d;color:#fff;padding:11px 20px" onclick="confirmStack()">就是这个，继续</button>
+        <span class="note">选错不影响流程，后面的判定标准会跟着变。</span>
+      </div>
+    </div>
+  </div>`;
+}
+
+function parseRepo(u){
+  const m = String(u||'').trim().match(/github\.com\/([^\/\s]+)\/([^\/\s#?]+)/i);
+  if(!m) return null;
+  return { owner: m[1], repo: m[2].replace(/\.git$/i,'') };
+}
+
+const FRONT_DEPS = ['react','react-dom','vue','svelte','@angular/core','solid-js','preact','astro','vite'];
+const SERVER_DEPS = ['next','nuxt','@nestjs/core','express','fastify','koa','hono','@remix-run/node','@sveltejs/kit'];
+
+function inferStack(names, deps){
+  const has = n => names.indexOf(n) >= 0;
+  if(deps){
+    const keys = Object.keys(deps);
+    const srv = keys.filter(k=>SERVER_DEPS.indexOf(k) >= 0);
+    const fr  = keys.filter(k=>FRONT_DEPS.indexOf(k) >= 0);
+    if(srv.length) return { kind:'server', confidence:'较有把握', reasons:['package.json 依赖里有 '+srv.slice(0,3).join('、'),'这类依赖通常意味着项目里跑着服务端逻辑'] };
+    if(fr.length)  return { kind:'component', confidence:'较有把握', reasons:['package.json 依赖里有 '+fr.slice(0,3).join('、'),'有构建步骤，属于组件化前端'] };
+    return { kind:'component', confidence:'一般', reasons:['有 package.json，但没有明显框架依赖','更像一个带构建的小前端'] };
+  }
+  if(has('requirements.txt') || has('main.py') || has('app.py') || has('manage.py'))
+    return { kind:'server', confidence:'较有把握', reasons:['根目录有 Python 入口或依赖文件','通常是后端服务'] };
+  if(has('package.json')) return { kind:'component', confidence:'一般', reasons:['根目录有 package.json'] };
+  if(has('index.html'))   return { kind:'static', confidence:'把握很大', reasons:['根目录直接有 index.html','没有构建配置，属于纯静态页面'] };
+  return { kind:'', confidence:'', reasons:['没看出明显特征，请手动选一个'] };
+}
+
+async function runDetect(){
+  const input = document.getElementById('repo-input');
+  const tip = document.getElementById('stack-status');
+  const url = input ? input.value.trim() : '';
+  const r = parseRepo(url);
+  if(!r){ tip.textContent = '链接看不懂。格式应该像 https://github.com/用户名/仓库名'; return; }
+  state.stack = Object.assign({}, state.stack, { repo: r.owner + '/' + r.repo });
+  tip.textContent = '正在读取仓库…';
+  try{
+    const res = await fetch('https://api.github.com/repos/' + r.owner + '/' + r.repo + '/contents');
+    if(res.status === 404){ tip.textContent = '读不到这个仓库：地址错了，或者它是私有仓库。私有仓库请手动选。'; return; }
+    if(res.status === 403){ tip.textContent = '读取次数超限了（匿名每小时 60 次），过一会儿再试，或者手动选。'; return; }
+    if(!res.ok){ tip.textContent = '读取失败（HTTP ' + res.status + '），先手动选一个。'; return; }
+    const list = await res.json();
+    const names = (Array.isArray(list) ? list : []).map(x=>x.name);
+    let out = inferStack(names);
+    if(names.indexOf('package.json') >= 0){
+      const f = list.filter(x=>x.name === 'package.json')[0];
+      if(f && f.download_url){
+        try{
+          const pkg = await fetch(f.download_url).then(x=>x.json());
+          const deps = Object.assign({}, pkg.dependencies, pkg.devDependencies);
+          out = inferStack(names, deps);
+        }catch(e){ /* 解析失败就用手上的结果 */ }
+      }
+    }
+    state.stack = { repo: r.owner + '/' + r.repo, kind: out.kind, confidence: out.confidence, reasons: out.reasons, confirmed:false };
+    save();
+    route();
+  }catch(e){
+    tip.textContent = '网络没通（可能是被拦了）。手动选一个就行。';
+  }
+}
+function pickStack(k){
+  state.stack = Object.assign({}, state.stack, { kind:k, confidence:'手动选择', reasons:['你自己选的技术类型'], confirmed:false });
+  save();
+  route();
+}
+function confirmStack(){
+  if(!state.stack.kind){ alert('先识别或者手动选一个技术类型。'); return; }
+  state.stack.confirmed = true;
+  const st = state.steps['a1'];
+  st.checks = { 0:true, 1:true };
+  save();
+  judge('a1');
 }
 function setField(stepId, key, val){
   state.steps[stepId][key] = val;
   save();
 }
 function fillPrompt(step){
-  return step.prompt.replace(/\{\{project\}\}/g, state.project || '（在这里填你的项目）');
+  let p = String(step.prompt || '')
+    .replace(/\{\{project\}\}/g, state.project || '（在这里填你的项目）')
+    .replace(/\{\{stackName\}\}/g, STACK_NAMES[state.stack.kind] || '还不确定');
+  if(step.id === 's6' && state.handoff){
+    p += '\n\n这一轮要先修的 P0 清单（来自体检报告）：\n' + state.handoff;
+  }
+  return p;
 }
 function copyPrompt(btn, stepId){
   const step = STEPS.find(s=>s.id===stepId);
@@ -1087,11 +1469,21 @@ function viewStandard(){
     <h2>四、不通过之后</h2>
     <p>不给重写全文的建议，只给一条针对性的补救指令，用户原样发回给 AI 即可。这样既不会把已经做对的部分推倒，也不会让用户卡在原地不知道怎么改。</p>
 
+    <h2>五、主线是门禁，体检是分级</h2>
+    <p>两条线共用一个判定器，但放行规则不同。主线项目从零做，标准必须全过；体检对象是已经能跑的旧项目，全过不可能，所以只拦会出事的。</p>
+    <table>
+      <tr><th style="width:22%">等级</th><th>含义</th><th style="width:26%">是否阻塞</th></tr>
+      <tr><td><span class="lv p0">P0</span></td><td>会出事：跑不起来、密钥写死、输入被直接渲染</td><td>阻塞，不修不放行</td></tr>
+      <tr><td><span class="lv p1">P1</span></td><td>影响体验：报错白屏、边界没处理、没有说明</td><td>不阻塞，记进诊断报告</td></tr>
+      <tr><td><span class="lv p2">P2</span></td><td>有空再说：命名、目录层级</td><td>不阻塞，只记录</td></tr>
+    </table>
+    <p>主线关卡不带等级，等价于「全部都是 P0」，全勾才放行。</p>
+
     <div class="callout">
       <b>当前版本是本地规则判卷</b>：判定依据只有你勾选的项和填写的证据，不会真的读你贴进来的内容。要让它真正判卷，需要接一个模型接口——接口契约写在 README 里，代码里留了 <code>CONFIG.judgeMode = 'api'</code> 这个开关。
     </div>
 
-    <h2>五、故意没做的部分</h2>
+    <h2>六、故意没做的部分</h2>
     <ul>
       <li>不做知识讲解：这个站不教你原理，只保证你不跑偏。</li>
       <li>不做账号系统：进度存在你本机浏览器，换设备就没了。</li>
