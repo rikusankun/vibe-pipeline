@@ -1,0 +1,1141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vibe 流水线 · 不用会编程，也能做出能上线的项目</title>
+<meta name="description" content="一套带门禁的项目流水线：你只负责回答和交作业，每一步由规则判定通过才放行，走完就是一个有文档、有测试、能上线的项目。">
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@300;400;500;700;900&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* ===== 1. 设计变量 ===== */
+:root{
+  --ink:#14161d;
+  --ink-2:#3d434f;
+  --muted:#6b7180;
+  --line:#e4e6ec;
+  --line-2:#eef0f4;
+  --bg:#fafafb;
+  --card:#ffffff;
+  --accent:#3f3fd8;
+  --accent-soft:#eeeeff;
+  --success:#0f8a5f;
+  --success-soft:#e8f7f0;
+  --warn:#b1650a;
+  --warn-soft:#fdf3e4;
+  --danger:#c02b2b;
+  --danger-soft:#fdecec;
+  --dark:#0d0f14;
+  --radius:14px;
+  --radius-sm:10px;
+  --shadow:0 1px 2px rgba(16,20,32,.06), 0 8px 24px -12px rgba(16,20,32,.14);
+  --font:"Noto Sans SC",-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;font-family:var(--font);color:var(--ink);background:var(--bg);
+  font-size:15px;line-height:1.75;-webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
+}
+a{color:inherit;text-decoration:none}
+button{font-family:inherit}
+::selection{background:#d9d9ff}
+
+/* ===== 2. 顶栏 ===== */
+.topbar{
+  position:sticky;top:0;z-index:50;background:rgba(250,250,251,.86);
+  backdrop-filter:blur(12px);border-bottom:1px solid var(--line-2);
+}
+.topbar-in{
+  max-width:1160px;margin:0 auto;padding:0 20px;height:58px;
+  display:flex;align-items:center;gap:22px;
+}
+.brand{display:flex;align-items:center;gap:9px;font-weight:700;letter-spacing:-.01em}
+.brand-dot{
+  width:20px;height:20px;border-radius:6px;background:var(--ink);
+  display:grid;place-items:center;color:#fff;font-size:11px;font-weight:900;
+}
+.nav{display:flex;gap:4px;margin-left:auto;align-items:center}
+.nav a{
+  padding:6px 12px;border-radius:8px;font-size:13.5px;color:var(--muted);
+  transition:.16s;
+}
+.nav a:hover{background:#f0f1f6;color:var(--ink)}
+.nav a.on{background:var(--ink);color:#fff}
+.nav-ghost{
+  font-size:13px;font-weight:500;padding:7px 14px;border-radius:9px;
+  border:1px solid var(--line);background:#fff;color:var(--ink);
+  cursor:pointer;transition:.16s;
+}
+.nav-ghost:hover{border-color:#c9cbd6;box-shadow:0 2px 8px rgba(16,20,32,.06)}
+
+/* ===== 3. 通用容器 ===== */
+.wrap{max-width:1160px;margin:0 auto;padding:0 20px}
+.view{animation:fade .28s ease both}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* ===== 4. 首页 Hero ===== */
+.hero{
+  background:var(--dark);color:#fff;position:relative;overflow:hidden;
+  border-bottom:1px solid #1b1e26;
+}
+.hero::before{
+  content:"";position:absolute;inset:0;
+  background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);
+  background-size:56px 56px;
+  mask-image:radial-gradient(120% 80% at 50% 0%,#000 20%,transparent 78%);
+}
+.hero::after{
+  content:"";position:absolute;width:700px;height:700px;left:50%;top:-420px;
+  transform:translateX(-50%);border-radius:50%;
+  background:radial-gradient(circle,rgba(88,86,255,.30),transparent 65%);
+  pointer-events:none;
+}
+.hero-in{position:relative;padding:76px 20px 84px;max-width:880px;margin:0 auto;text-align:center}
+.tag{
+  display:inline-flex;align-items:center;gap:8px;font-size:12.5px;letter-spacing:.06em;
+  color:#a9aec4;border:1px solid #262a36;background:rgba(255,255,255,.03);
+  padding:5px 12px;border-radius:99px;text-transform:uppercase;
+}
+.tag i{width:5px;height:5px;border-radius:50%;background:#6ee7b7;display:block}
+h1.hero-h{
+  font-size:clamp(30px,4.6vw,50px);line-height:1.2;letter-spacing:-.025em;
+  margin:20px 0 0;font-weight:900;
+}
+.hero-h em{font-style:normal;color:#9d9bff}
+.hero-p{color:#9aa0b4;font-size:16px;max-width:560px;margin:16px auto 0;line-height:1.8}
+.hero-form{
+  display:flex;gap:10px;max-width:520px;margin:30px auto 0;
+  background:#161922;border:1px solid #262a36;border-radius:13px;padding:7px;
+}
+.hero-form input{
+  flex:1;background:transparent;border:0;outline:0;color:#fff;
+  font-family:inherit;font-size:14.5px;padding:0 10px;min-width:0;
+}
+.hero-form input::placeholder{color:#5f667a}
+.btn-hero{
+  border:0;border-radius:9px;background:#fff;color:#14161d;font-weight:700;
+  font-size:14px;padding:10px 18px;cursor:pointer;white-space:nowrap;transition:.16s;
+}
+.btn-hero:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(255,255,255,.16)}
+.hero-note{font-size:12.5px;color:#666d80;margin-top:14px}
+.hero-stats{
+  position:relative;display:flex;justify-content:center;gap:44px;
+  border-top:1px solid #1c1f28;padding:22px 20px 30px;flex-wrap:wrap;
+}
+.stat b{display:block;font-size:22px;letter-spacing:-.02em;color:#fff}
+.stat span{font-size:12.5px;color:#717789}
+
+/* ===== 5. 首页正文区块 ===== */
+.section{padding:64px 0}
+.section-sm{padding:44px 0}
+.section-head{max-width:640px;margin-bottom:30px}
+.eyebrow{
+  font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--accent);margin:0 0 10px;
+}
+.section h2{font-size:clamp(22px,2.6vw,29px);letter-spacing:-.02em;margin:0 0 12px;font-weight:800;line-height:1.35}
+.section p.lead{color:var(--ink-2);margin:0;font-size:15.5px}
+
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.grid-2{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+.card{
+  background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  padding:22px;transition:.18s;
+}
+.card:hover{border-color:#d4d7e2;box-shadow:var(--shadow)}
+.card h3{margin:0 0 8px;font-size:16px;font-weight:700;letter-spacing:-.01em}
+.card p{margin:0;color:var(--muted);font-size:14px;line-height:1.72}
+.card-num{
+  font-family:var(--mono);font-size:12px;color:var(--accent);font-weight:500;
+  display:inline-block;margin-bottom:12px;padding:2px 8px;border-radius:6px;background:var(--accent-soft);
+}
+
+/* 流程总览 */
+.rail-overview{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.ov-item{
+  border:1px solid var(--line);background:#fff;border-radius:var(--radius-sm);
+  padding:16px 16px 14px;position:relative;
+}
+.ov-item .n{font-family:var(--mono);font-size:11.5px;color:#a2a7b6;display:block}
+.ov-item .t{font-weight:700;font-size:14.5px;margin-top:6px;display:block;letter-spacing:-.01em}
+.ov-item .d{font-size:12.5px;color:var(--muted);margin-top:5px;line-height:1.6}
+.ov-item .bar{position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent);border-radius:3px 0 0 3px;opacity:.9}
+
+/* 对比表 */
+.compare{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.compare th,.compare td{padding:14px 16px;text-align:left;font-size:13.8px;border-bottom:1px solid var(--line-2);vertical-align:top}
+.compare th{background:#f6f7fa;font-weight:700;font-size:12.5px;color:var(--ink-2);letter-spacing:.02em}
+.compare tr:last-child td{border-bottom:0}
+.compare td.y{color:var(--success);font-weight:600}
+.compare td.n{color:#a0a4b0}
+
+/* CTA 条 */
+.cta{
+  background:var(--ink);color:#fff;border-radius:18px;padding:38px 34px;
+  display:flex;align-items:center;gap:24px;justify-content:space-between;flex-wrap:wrap;
+}
+.cta h2{color:#fff;margin:0 0 6px}
+.cta p{color:#9aa0b4;margin:0;font-size:14.5px}
+.btn-primary{
+  border:0;background:#fff;color:#14161d;font-weight:700;font-size:14.5px;
+  padding:13px 24px;border-radius:11px;cursor:pointer;transition:.16s;white-space:nowrap;
+}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 10px 24px -8px rgba(0,0,0,.5)}
+.btn-primary:disabled{opacity:.38;cursor:not-allowed;transform:none;box-shadow:none}
+.btn-ghost{
+  border:1px solid var(--line);background:#fff;color:var(--ink);font-weight:600;
+  font-size:14px;padding:11px 18px;border-radius:10px;cursor:pointer;transition:.16s;
+}
+.btn-ghost:hover{border-color:#c4c8d4;background:#f9f9fb}
+.btn-ghost:disabled{opacity:.45;cursor:not-allowed}
+
+/* ===== 6. 流程页 ===== */
+.flow{display:grid;grid-template-columns:264px 1fr;gap:28px;padding:28px 0 70px;align-items:start}
+.side{
+  position:sticky;top:78px;background:#fff;border:1px solid var(--line);
+  border-radius:var(--radius);padding:18px 14px;
+}
+.side-title{font-size:12px;font-weight:700;letter-spacing:.1em;color:#9aa0b0;text-transform:uppercase;padding:0 6px 10px}
+.side-proj{
+  font-size:13.5px;font-weight:600;padding:8px 10px;background:#f6f7fa;border-radius:8px;
+  margin-bottom:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.progress{height:5px;background:#eceef4;border-radius:99px;overflow:hidden;margin:0 2px 14px}
+.progress i{display:block;height:100%;background:var(--accent);border-radius:99px;transition:width .4s ease}
+.step-list{display:flex;flex-direction:column;gap:2px}
+.step-item{
+  display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:9px;
+  cursor:pointer;border:1px solid transparent;transition:.15s;background:none;width:100%;text-align:left;
+  font-size:13.5px;color:var(--ink-2);
+}
+.step-item:hover{background:#f6f7fa}
+.step-item.on{background:var(--accent-soft);border-color:#dcdcfb;color:var(--accent);font-weight:600}
+.step-item .dot{
+  width:19px;height:19px;border-radius:50%;border:1.5px solid #d3d6e0;flex:0 0 19px;
+  display:grid;place-items:center;font-size:10px;color:#9aa0b0;font-weight:700;background:#fff;
+}
+.step-item.on .dot{border-color:var(--accent);color:var(--accent)}
+.step-item.passed .dot{background:var(--success);border-color:var(--success);color:#fff}
+.step-item .lbl{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.side-foot{border-top:1px solid var(--line-2);margin-top:14px;padding-top:12px;display:flex;gap:8px}
+.side-foot button{
+  flex:1;font-size:12.5px;padding:7px 8px;border-radius:8px;border:1px solid var(--line);
+  background:#fff;color:var(--muted);cursor:pointer;transition:.15s;
+}
+.side-foot button:hover{background:#f6f7fa;color:var(--ink)}
+
+.panel{min-width:0}
+.panel-head{display:flex;align-items:flex-start;gap:14px;margin-bottom:6px}
+.panel-n{
+  font-family:var(--mono);font-size:13px;font-weight:500;color:#fff;background:var(--ink);
+  border-radius:9px;padding:5px 10px;line-height:1.4;
+}
+.panel-head h2{font-size:24px;margin:0;letter-spacing:-.02em;line-height:1.35;font-weight:800}
+.panel-meta{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin:10px 0 18px}
+.panel-meta span{display:inline-flex;align-items:center;gap:5px}
+.panel-goal{
+  background:#fff;border:1px solid var(--line);border-left:3px solid var(--accent);
+  border-radius:0 var(--radius-sm) var(--radius-sm) 0;padding:14px 16px;font-size:14px;
+  color:var(--ink-2);margin-bottom:22px;
+}
+
+.block{background:#fff;border:1px solid var(--line);border-radius:var(--radius);margin-bottom:16px;overflow:hidden}
+.block-head{
+  display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line-2);
+  background:#fbfbfd;
+}
+.block-head .idx{
+  width:22px;height:22px;border-radius:6px;background:var(--ink);color:#fff;
+  display:grid;place-items:center;font-size:11px;font-weight:700;font-family:var(--mono);
+}
+.block-head h3{margin:0;font-size:14.5px;font-weight:700;letter-spacing:-.01em}
+.block-head .hint{margin-left:auto;font-size:12px;color:#9aa0b0}
+.block-body{padding:18px}
+
+.prompt-box{
+  background:#0f1219;border-radius:var(--radius-sm);padding:16px 16px 12px;
+  position:relative;border:1px solid #1d212b;
+}
+.prompt-box pre{
+  margin:0;color:#d6dae8;font-family:var(--mono);font-size:12.8px;line-height:1.85;
+  white-space:pre-wrap;word-break:break-word;max-height:460px;overflow:auto;
+  padding-right:56px;
+}
+.prompt-box pre::-webkit-scrollbar{width:8px}
+.prompt-box pre::-webkit-scrollbar-thumb{background:#2b3040;border-radius:8px}
+.copy-btn{
+  position:absolute;top:10px;right:10px;border:1px solid #2b3040;background:#181c26;
+  color:#aeb4c8;font-size:11.5px;padding:5px 10px;border-radius:7px;cursor:pointer;transition:.15s;
+}
+.copy-btn:hover{background:#232838;color:#fff}
+.copy-btn.ok{border-color:#2f6b52;background:#14342a;color:#6ee7b7}
+
+.field{margin-bottom:14px}
+.field:last-child{margin-bottom:0}
+.field label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
+.field .sub{font-weight:400;color:#9aa0b0;font-size:12px;margin-left:6px}
+.field textarea,.field input[type=text]{
+  width:100%;border:1px solid var(--line);border-radius:9px;padding:11px 12px;
+  font-family:inherit;font-size:13.5px;line-height:1.7;color:var(--ink);resize:vertical;
+  background:#fcfcfd;outline:0;transition:.15s;
+}
+.field textarea:focus,.field input[type=text]:focus{border-color:#b7b7f0;background:#fff;box-shadow:0 0 0 3px rgba(63,63,216,.08)}
+.field textarea{min-height:84px}
+
+.rubric{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px}
+.rubric li{
+  display:flex;gap:10px;align-items:flex-start;padding:11px 13px;border:1px solid var(--line);
+  border-radius:9px;cursor:pointer;transition:.15s;background:#fcfcfd;font-size:13.5px;
+}
+.rubric li:hover{border-color:#cdd0dc}
+.rubric li.ck{border-color:#bfe6d5;background:var(--success-soft)}
+.rubric input{margin:3px 0 0;accent-color:var(--success);width:15px;height:15px;flex:0 0 15px}
+
+.judge-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:6px}
+.judge-bar .note{font-size:12px;color:#9aa0b0;line-height:1.5}
+
+.verdict{border-radius:var(--radius);border:1px solid var(--line);margin-bottom:16px;overflow:hidden;background:#fff}
+.verdict-head{padding:13px 18px;display:flex;align-items:center;gap:10px;font-weight:700;font-size:14px}
+.verdict.pass .verdict-head{background:var(--success-soft);color:var(--success);border-bottom:1px solid #cfeee1}
+.verdict.fail .verdict-head{background:var(--danger-soft);color:var(--danger);border-bottom:1px solid #f6d5d5}
+.verdict-body{padding:16px 18px}
+.vlist{list-style:none;padding:0;margin:0 0 4px;display:flex;flex-direction:column;gap:7px}
+.vlist li{display:flex;gap:9px;font-size:13.5px;line-height:1.65;color:var(--ink-2)}
+.vlist .mk{font-weight:700;flex:0 0 auto}
+.vlist .ok{color:var(--success)}
+.vlist .no{color:var(--danger)}
+.remedy{margin-top:14px}
+.remedy label{font-size:12.5px;font-weight:600;color:var(--warn);display:block;margin-bottom:6px}
+.remedy pre{
+  margin:0;background:var(--warn-soft);border:1px solid #f3e0c4;border-radius:9px;
+  padding:12px 13px;font-family:var(--mono);font-size:12.6px;line-height:1.8;
+  white-space:pre-wrap;color:#6b4a16;max-height:200px;overflow:auto;
+}
+.panel-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:20px;flex-wrap:wrap}
+
+/* ===== 7. 标准页 / 关于 ===== */
+.doc{max-width:780px;margin:0 auto;padding:48px 20px 80px}
+.doc h1{font-size:30px;letter-spacing:-.025em;margin:0 0 10px;font-weight:900}
+.doc .sub{color:var(--muted);margin:0 0 34px;font-size:15px}
+.doc h2{font-size:19px;margin:36px 0 12px;letter-spacing:-.01em}
+.doc h3{font-size:15.5px;margin:22px 0 8px}
+.doc p,.doc li{color:var(--ink-2);font-size:14.5px}
+.doc ul,.doc ol{padding-left:20px}
+.doc li{margin-bottom:6px}
+.doc code{font-family:var(--mono);font-size:12.8px;background:#f1f2f7;padding:1.5px 5px;border-radius:5px}
+.doc .callout{
+  background:#fff;border:1px solid var(--line);border-left:3px solid var(--warn);
+  border-radius:0 10px 10px 0;padding:14px 16px;margin:16px 0;font-size:14px;color:var(--ink-2);
+}
+.doc table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13.5px}
+.doc th,.doc td{border:1px solid var(--line);padding:10px 12px;text-align:left;vertical-align:top}
+.doc th{background:#f6f7fa;font-size:12.5px}
+
+.footer{border-top:1px solid var(--line);padding:26px 0 40px;margin-top:20px}
+.footer-in{max-width:1160px;margin:0 auto;padding:0 20px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:12.5px;color:#9aa0b0}
+
+/* ===== 8. 响应式 ===== */
+@media (max-width:900px){
+  .grid-3,.grid-2,.rail-overview{grid-template-columns:1fr}
+  .flow{grid-template-columns:1fr;gap:18px;padding-top:18px}
+  .side{position:static;padding:14px 12px;min-width:0;overflow:hidden}
+  .step-list{flex-direction:row;overflow-x:auto;gap:6px;padding-bottom:4px;max-width:100%}
+  .step-item{flex:0 0 auto;width:auto;white-space:nowrap}
+  .step-item .lbl{max-width:110px}
+  .side-title,.side-proj{display:none}
+  .panel{min-width:0}
+  .block-head{flex-wrap:wrap}
+  .block-head .hint{display:none}
+  .hero-in{padding:52px 20px 60px}
+  .hero-stats{gap:26px}
+  .panel-head h2{font-size:20px}
+  .cta{padding:28px 22px}
+  /* 顶栏：窄屏只留品牌 + 两个关键入口 */
+  .topbar-in{gap:10px;padding:0 14px;height:54px}
+  .brand{font-size:14px;white-space:nowrap}
+  .nav{gap:0}
+  .nav a{padding:6px 7px;font-size:12.5px}
+  .nav-ghost{display:none}
+  .wrap{padding:0 14px}
+  .hero-form{flex-direction:column}
+  .btn-hero{padding:11px}
+  .prompt-box pre{max-height:360px}
+}
+@media (max-width:430px){
+  .brand-txt{display:none}
+  .nav{gap:2px}
+  .nav a{font-size:11.5px;padding:5px 5px}
+  .topbar-in{padding:0 8px;gap:2px}
+  .block-body{padding:14px}
+  .prompt-box{padding:14px 12px 10px}
+  .prompt-box pre{font-size:12.2px;padding-right:44px}
+  .hero-stats{gap:18px}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<body>
+
+<!-- ===== 顶栏 ===== -->
+<header class="topbar">
+  <div class="topbar-in">
+    <a class="brand" href="#/"><span class="brand-dot">V</span><span class="brand-txt">Vibe 流水线</span></a>
+    <nav class="nav" id="nav"></nav>
+    <button class="nav-ghost" onclick="location.hash='#/flow'">进入流水线</button>
+  </div>
+</header>
+
+<main id="app"></main>
+
+<footer class="footer">
+  <div class="footer-in">
+    <span>Vibe 流水线 · 静态站底层（v0.1）</span>
+    <span>判卷默认本地规则 · 进度存在本机浏览器</span>
+  </div>
+</footer>
+
+<script>
+/* =========================================================================
+   Vibe 流水线 · 静态站底层
+   -------------------------------------------------------------------------
+   这个文件只做「骨架」四件事：
+     1. hash 路由（首页 / 流水线 / 判卷标准 / 关于）
+     2. 8 步流程的状态机（锁定 → 进行中 → 已通过）
+     3. 提示词卡 + 交作业 + 判卷区域
+     4. 进度 localStorage 持久化
+   判卷目前是「本地规则判卷」：只看你勾了哪些项、证据填没填。
+   接真 AI 判卷：见文件末尾 CONFIG.judge，或 README 里的接口契约。
+   要改步骤内容：只动下面 STEPS 数组，别的不必碰。
+   ========================================================================= */
+
+/* ---------- 0. 配置 ---------- */
+const CONFIG = {
+  // 'local' = 本地规则判卷（默认，无需后端）
+  // 'api'   = 调你自己的判卷接口（见 README 契约）
+  judgeMode: 'local',
+  judgeEndpoint: '',        // 例：'/api/judge' 或 'https://your-worker.dev/judge'
+  storageKey: 'vibe.pipeline.v1'
+};
+
+/* ---------- 1. 八步流水线数据 ---------- */
+const STEPS = [
+  {
+    id: 's1',
+    title: '把想法说清楚',
+    brief: '12 个问题，把模糊念头压成一段可执行描述',
+    time: '20 分钟',
+    goal: '你现在有一个「想做点什么」的念头。这一步不写代码，只把它变成一段别人读了就知道要做什么的话。',
+    prompt:
+`你是我的产品经理，我完全不懂技术，只会用日常语言描述。
+
+我想做的东西：{{project}}
+
+规则：
+1. 一次只问我一个问题，等我回答完再问下一个，最多 12 个。
+2. 必须覆盖：谁会用它、什么时候用、用完能得到什么、最不想要什么、做到什么程度算成功。
+3. 不要问我技术问题（框架、数据库、部署），我问了你也别答。
+
+全部问完后，输出一页《需求说明》，只包含这五块：
+- 目标用户（一句话）
+- 核心场景（最多 3 个，每个写成「某人想…于是打开它…最后得到…」）
+- 必须有的功能（最多 5 条）
+- 明确不做的功能
+- 验收标准（每条都必须能用「点开页面看到 XX」来验证）
+
+不要写代码，不要出现技术术语。`,
+    submits: [
+      { key: 'out', label: '需求说明全文', hint: '把 AI 最后那一页粘贴进来', rows: 7 },
+      { key: 'doubt', label: '你自己读完觉得哪里还模糊', hint: '一句也行，写「没有」也可以', rows: 2 }
+    ],
+    rubric: [
+      '验收标准每一句都能用「点开页面看到什么」来验证',
+      '写了「明确不做的功能」，不是空的',
+      '全文没有出现框架名、数据库、部署这类技术词',
+      '功能不超过 5 条，没有「等等」「类似」这种模糊词'
+    ],
+    remedy: '你的输出里第 {n} 条没过检查：{item}。请不要重写全文，只修改涉及这一点的地方，改完单独把改动的那一段贴给我，并说明为什么现在它可验证了。'
+  },
+  {
+    id: 's2',
+    title: '把范围砍到最小',
+    brief: '只留一条能跑通的主链路，其余全部延后',
+    time: '15 分钟',
+    goal: '新手最常死在这一步：第一版就想做完整产品。这一步强行把范围砍到「能跑通一条主链路」。',
+    prompt:
+`基于我上一轮的需求说明，帮我把范围砍到最小。
+
+要求：
+1. 只保留能让「最重要的那个核心场景」跑通的功能，其余全部移走。
+2. MVP 功能最多 4 条，每条一句话，且必须对应到我需求里的某个场景。
+3. 输出三块：
+   - MVP 功能清单（≤4 条）
+   - 延后清单（这一版不做，但以后可能做）
+   - 这一版明确不解决的问题（比如不做登录、不做支付、不支持多人）
+
+最后用一句话告诉我：如果我只做完这几条，用户能拿到什么。
+不要写代码。`,
+    submits: [
+      { key: 'out', label: 'MVP 清单全文', hint: '三块都要有', rows: 7 }
+    ],
+    rubric: [
+      'MVP 功能不超过 4 条',
+      '每条 MVP 功能都能对上需求里的一个场景',
+      '写了「这一版明确不解决的问题」',
+      '有一句话说明用户最终能得到什么'
+    ],
+    remedy: '第 {n} 条没过：{item}。只调整这一处，其它保持不动，把调整后的部分单独贴出来。'
+  },
+  {
+    id: 's3',
+    title: '定一条技术路线',
+    brief: '三选一，别纠结，给出唯一结论',
+    time: '10 分钟',
+    goal: '不让你研究技术，只让 AI 做一个选择题，并告诉你以后什么时候该升级。',
+    prompt:
+`我的项目是：{{project}}
+需求说明：{{需求说明粘贴在这里}}
+
+请从下面三条路线中选一条，只给结论和理由，总共不超过 6 行：
+A. 单文件 HTML（不涉及登录、不存数据、不多人协作）
+B. Vite + React（多个页面、组件复用、需要状态管理）
+C. Next.js（需要服务端接口、SEO、用户系统）
+
+输出格式固定为：
+推荐 = A / B / C
+理由：（两行以内，说给我这种不懂技术的人听）
+我要装的东西：（只列真正要装的，没有就写「什么都不用装」）
+以后升级到下一档的触发条件：（一句话，比如「需要存用户数据了再换 B」）
+
+不要给多个方案，不要解释其它两条为什么不行。`,
+    submits: [
+      { key: 'out', label: '路线结论', hint: '推荐 + 理由 + 要装什么 + 升级条件', rows: 5 }
+    ],
+    rubric: [
+      '只给了一个结论，没有并列多个方案',
+      '「我要装的东西」写清楚了，或者明确说不用装',
+      '写了以后什么时候该换路线'
+    ],
+    remedy: '第 {n} 条不合格：{item}。请只补这一项，其余保持原样重新输出一次。'
+  },
+  {
+    id: 's4',
+    title: '出规格：让 AI 写任务单',
+    brief: '把需求变成一串「半天能干完」的任务',
+    time: '20 分钟',
+    goal: '这一步产出的是你后面每一步的作业单。任务越细，你越不会卡住。',
+    prompt:
+`你是技术负责人。基于上面的需求说明和 MVP 清单，给我一份施工任务单。
+
+要求：
+1. 拆成 5～8 个任务，按施工顺序排。
+2. 每个任务必须满足：半天内能做完、有明确的「做完的标志」、只碰一个地方。
+3. 第一个任务永远是「搭一个空项目，能启动，页面能看到一句话」。
+4. 输出格式，每条一段：
+   任务 N：标题
+   要做的事：（两句话）
+   做完的标志：（能点开看到什么 / 能输入什么得到什么）
+   涉及文件：（没有就写「先不涉及」）
+
+不要写代码正文，不要给时间估算。`,
+    submits: [
+      { key: 'out', label: '任务单全文', hint: '5～8 个任务', rows: 8 }
+    ],
+    rubric: [
+      '任务数在 5～8 个之间',
+      '每个任务都有「做完的标志」并且可验证',
+      '第一个任务是搭空项目能启动',
+      '没有出现「优化一下」「完善功能」这类无法验收的任务'
+    ],
+    remedy: '第 {n} 条不合格：{item}。请只重写不符合的那几条任务，格式保持不变。'
+  },
+  {
+    id: 's5',
+    title: '搭一个能跑的空壳',
+    brief: '先让它启动起来，再加东西',
+    time: '30 分钟',
+    goal: '很多人一上来就让 AI 写全部功能，结果跑不起来也不知道哪错了。这一步只做空壳。',
+    prompt:
+`只做一件事：给我一个能跑起来的最小项目，别的都不要。
+
+要求：
+1. 按第 3 步选定的路线（A/B/C）搭建。
+2. 页面上只放三样东西：一个标题、一句说明、一个按钮（点了弹一句话就行）。
+3. 不要写任何业务逻辑，不要连数据库，不要做样式美化。
+4. 给完之后告诉我三件事：
+   - 怎么启动（逐条命令，一次一条，等我说「好了」再给下一条）
+   - 启动成功后我应该看到什么
+   - 如果我打开看到的不一样，最可能是哪里错了
+
+如果我打开不是你说的样子，先别继续加功能，先帮我修到能打开。`,
+    submits: [
+      { key: 'out', label: '启动结果', hint: '启动命令 + 你看到的页面（截图可以说「已截图」）', rows: 4 },
+      { key: 'err', label: '遇到的报错（有就贴原文）', hint: '完整复制，不要总结', rows: 4 }
+    ],
+    rubric: [
+      '项目能启动，控制台/终端没有红色报错',
+      '页面上能看到标题、说明、按钮三样东西',
+      '按钮点下去有反应'
+    ],
+    remedy: '第 {n} 条没过：{item}。不要新增功能。请先只解决这一条：告诉我最可能的原因和一条修改指令，我执行完再回来。'
+  },
+  {
+    id: 's6',
+    title: '一个一个功能往上加',
+    brief: '一次只做一个，做完验收再做下一个',
+    time: '每个功能 30～60 分钟',
+    goal: '这是整个流程的主循环。规矩只有一条：一次只做一个功能，验收通过才做下一个。',
+    prompt:
+`现在只做这一个功能：{{功能名称，例如「添加一条待办并显示在列表里」}}
+
+硬性要求：
+1. 只改实现这个功能必须改的地方，不要顺手重构别的文件。
+2. 不要新增依赖，除非我明确同意。
+3. 做完必须给我这四块，缺一块我会让你重来：
+   ① 改了哪些文件，每个文件改了什么（一句话一个）
+   ② 验收步骤：我点哪里、输入什么、应该看到什么
+   ③ 边界情况你怎么处理的：空输入、超长输入、重复点击
+   ④ 已知没做的部分
+
+不要解释原理，不要写教程。`,
+    submits: [
+      { key: 'out', label: '改动说明 + 验收步骤', hint: '四块都要贴进来', rows: 7 },
+      { key: 'check', label: '你按验收步骤点了一遍的结果', hint: '哪里对了、哪里不对', rows: 3 }
+    ],
+    rubric: [
+      '只改了这个功能相关的文件，没有顺手重构',
+      '给了可以照着点的验收步骤',
+      '处理了空输入 / 重复点击这类边界',
+      '明确说了哪些没做'
+    ],
+    remedy: '第 {n} 条不合格：{item}。不要重写全部代码，只补充或修改与这一条相关的部分，然后重新给我那四块内容。'
+  },
+  {
+    id: 's7',
+    title: '过质量门禁',
+    brief: '让 AI 当评审，只挑毛病不给好评',
+    time: '20 分钟',
+    goal: '「大厂级」和「能跑」的差别就在这一步。要求评审者只报问题，禁止夸奖。',
+    prompt:
+`现在你切换身份：你不是写代码的人，是代码评审者。只报问题，不要任何评价性语句，不要夸奖。
+
+按下面四项检查当前项目，逐项输出：
+1. 错误处理：失败时用户会不会看到一片空白或一直转圈？
+2. 边界：空输入、超长输入、连续快速点击、刷新页面后数据还在不在？
+3. 安全：有没有把密钥/密码写死在代码里？用户输入有没有直接当 HTML 渲染？
+4. 性能：有没有明显重复请求、无用的大依赖？
+
+输出格式，每项一段：
+项目：xxx
+结论：有问题 / 无
+问题：（文件与位置 + 一句话说明 + 一句话修法；没问题就写「无」）
+
+最后一行只给一个数字：这次一共几个问题。不要说「整体不错」。`,
+    submits: [
+      { key: 'out', label: '评审结论全文', hint: '四项 + 最后的问题数量', rows: 8 }
+    ],
+    rubric: [
+      '四项都给了结论，没有漏项',
+      '每个问题都写到了具体文件/位置',
+      '全文没有出现夸奖或总结性好评',
+      '最后给了明确的问题数量'
+    ],
+    remedy: '第 {n} 条不合格：{item}。按原格式补全这一项，不要重写前面已经合格的部分。'
+  },
+  {
+    id: 's8',
+    title: '上线，留下文档',
+    brief: '部署到 GitHub Pages，生成 README',
+    time: '30 分钟',
+    goal: '最后一步：让它有一个能发出去的链接，和一个别人打开仓库就能看懂的说明。',
+    prompt:
+`帮我把这个项目发布到 GitHub Pages，我是新手，请一步一步来。
+
+规则：
+1. 一次只给我一条命令或一个操作，等我说「好了」再给下一条。
+2. 每条都告诉我：这一步做完应该看到什么；看不到说明哪里错了。
+3. 涉及改文件的地方，直接给我完整文件内容，不要让我自己改。
+
+发布成功后，再给我一份 README.md 全文，包含：
+- 这个项目是什么（三行以内，说人话）
+- 怎么在本地跑起来
+- 目录结构（每个文件夹一句话）
+- 已知限制（这版不做什么）
+
+README 里不要出现「本项目采用先进架构」这类空话。`,
+    submits: [
+      { key: 'out', label: '线上链接', hint: '形如 https://用户名.github.io/仓库名/', rows: 1 },
+      { key: 'readme', label: 'README 全文', hint: '贴关键部分即可', rows: 5 }
+    ],
+    rubric: [
+      '链接能打开，页面不是 404',
+      'README 写了怎么在本地跑起来',
+      'README 写了已知限制',
+      '项目仓库里有 .nojekyll 或部署说明'
+    ],
+    remedy: '第 {n} 条没过：{item}。只解决这一条，其它不动，解决完告诉我结果。'
+  }
+];
+
+/* ---------- 2. 状态 ---------- */
+const KEY = CONFIG.storageKey;
+function loadState(){
+  let base = { project: '', current: 0, started: false, steps: {} };
+  try{
+    const raw = localStorage.getItem(KEY);
+    if(raw) base = Object.assign(base, JSON.parse(raw));
+  }catch(e){ /* 隐私模式或损坏数据，忽略 */ }
+  STEPS.forEach(s=>{ if(!base.steps[s.id]) base.steps[s.id] = { status:'locked', out:'', doubt:'', err:'', check:'', readme:'', checks:{}, verdict:null }; });
+  if(base.started) base.steps[STEPS[0].id].status = base.steps[STEPS[0].id].status === 'locked' ? 'active' : base.steps[STEPS[0].id].status;
+  return base;
+}
+let state = loadState();
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
+function passedCount(){ return STEPS.filter(s=>state.steps[s.id].status==='passed').length; }
+
+/* ---------- 3. 路由 ---------- */
+const ROUTES = [
+  { hash:'#/', label:'首页' },
+  { hash:'#/flow', label:'流水线' },
+  { hash:'#/standard', label:'判卷标准' },
+  { hash:'#/about', label:'关于' }
+];
+function renderNav(){
+  const cur = location.hash || '#/';
+  const base = cur.split('?')[0];
+  document.getElementById('nav').innerHTML = ROUTES.map(r=>{
+    const on = (r.hash === '#/' ? base === '#/' : base.startsWith(r.hash)) ? 'on' : '';
+    return `<a href="${r.hash}" class="${on}">${r.label}</a>`;
+  }).join('');
+}
+function route(){
+  const h = (location.hash || '#/').split('?')[0];
+  renderNav();
+  const app = document.getElementById('app');
+  if(h === '#/flow'){ app.innerHTML = viewFlow(); bindFlow(); }
+  else if(h === '#/standard'){ app.innerHTML = viewStandard(); }
+  else if(h === '#/about'){ app.innerHTML = viewAbout(); }
+  else { app.innerHTML = viewHome(); bindHome(); }
+  window.scrollTo({ top:0, behavior:'instant' in window ? 'instant' : 'auto' });
+}
+window.addEventListener('hashchange', route);
+
+/* ---------- 4. 首页 ---------- */
+function viewHome(){
+  const done = passedCount();
+  return `
+  <div class="view">
+    <section class="hero">
+      <div class="hero-in">
+        <span class="tag"><i></i>流程流水线 · 不是课程</span>
+        <h1 class="hero-h">不用会编程，<br>按流程走完，<em>就能上线的项目</em></h1>
+        <p class="hero-p">你不写一行代码，也不学原理。每一关给你一条可以照抄的指令，交回结果，通过才放行。八关走完，你手里是一个有文档、有测试、能发链接的项目。</p>
+        <form class="hero-form" onsubmit="startProject(event)">
+          <input id="hero-input" type="text" placeholder="用一句话说你想做什么，比如：记录每天读书页数" value="${esc(state.project)}" maxlength="80">
+          <button class="btn-hero" type="submit">开始第一关</button>
+        </form>
+        <p class="hero-note">不用注册 · 进度存在你自己浏览器 · 随时可以重来</p>
+      </div>
+      <div class="hero-stats">
+        <div class="stat"><b>8</b><span>道关卡</span></div>
+        <div class="stat"><b>${done}/8</b><span>你的进度</span></div>
+        <div class="stat"><b>0</b><span>行代码要你写</span></div>
+        <div class="stat"><b>1</b><span>条能发出去的链接</span></div>
+      </div>
+    </section>
+
+    <section class="wrap section-sm">
+      <div class="grid-3">
+        <div class="card">
+          <span class="card-num">问题</span>
+          <h3>教程为什么没用</h3>
+          <p>教程默认你会自己拼出一条路。可新手真正缺的不是知识，是「下一步该干什么」和「这样算不算做对了」。</p>
+        </div>
+        <div class="card">
+          <span class="card-num">做法</span>
+          <h3>把工程纪律做成关卡</h3>
+          <p>需求澄清、范围砍半、验收标准、评审、部署——这些是大厂真正耗时间的地方，现在全部由流程逼着你做。</p>
+        </div>
+        <div class="card">
+          <span class="card-num">结果</span>
+          <h3>交出来的是作品</h3>
+          <p>走完八关，你得到的是：一个能打开的链接、一份读得懂的说明、一套别人能接着改的结构。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap section-sm">
+      <div class="section-head">
+        <p class="eyebrow">Pipeline</p>
+        <h2>八道关卡，一屏一道</h2>
+        <p class="lead">每关三步：复制指令 → 交给你的 AI → 贴回结果。判定通过才解锁下一关。</p>
+      </div>
+      <div class="rail-overview">
+        ${STEPS.map((s,i)=>`
+          <div class="ov-item">
+            <span class="bar"></span>
+            <span class="n">0${i+1} · ${s.time}</span>
+            <span class="t">${s.title}</span>
+            <span class="d">${s.brief}</span>
+          </div>`).join('')}
+      </div>
+    </section>
+
+    <section class="wrap section-sm">
+      <div class="section-head">
+        <p class="eyebrow">Difference</p>
+        <h2>和「看教程」的区别</h2>
+      </div>
+      <table class="compare">
+        <tr><th style="width:34%">环节</th><th>自己看教程</th><th>走流水线</th></tr>
+        <tr><td>下一步做什么</td><td class="n">自己判断，卡住就停</td><td class="y">流程给死，不用想</td></tr>
+        <tr><td>做对了没有</td><td class="n">不知道，只能「看起来能跑」</td><td class="y">逐项判定，列出没过哪条</td></tr>
+        <tr><td>范围控制</td><td class="n">越做越大，最后做不完</td><td class="y">第二关强制砍到一条主链路</td></tr>
+        <tr><td>质量</td><td class="n">没人查边界和安全</td><td class="y">第七关强制评审，只看问题</td></tr>
+        <tr><td>交付</td><td class="n">代码躺在本地文件夹</td><td class="y">一个能发出去的链接 + README</td></tr>
+      </table>
+    </section>
+
+    <section class="wrap section-sm">
+      <div class="cta">
+        <div>
+          <h2>现在就走第一关</h2>
+          <p>20 分钟，只需要回答 12 个问题。</p>
+        </div>
+        <button class="btn-primary" onclick="location.hash='#/flow'">进入流水线 →</button>
+      </div>
+    </section>
+    <div style="height:40px"></div>
+  </div>`;
+}
+function bindHome(){ /* 首页暂无额外绑定 */ }
+function startProject(e){
+  e.preventDefault();
+  const v = (document.getElementById('hero-input').value || '').trim();
+  state.project = v || '我还没想好，你先问我';
+  if(!state.started){ state.started = true; state.current = 0; }
+  const s1 = state.steps[STEPS[0].id];
+  if(s1.status === 'locked') s1.status = 'active';
+  save();
+  location.hash = '#/flow';
+}
+
+/* ---------- 5. 流水线视图 ---------- */
+function viewFlow(){
+  if(!state.started){
+    return `<div class="doc" style="text-align:center;padding-top:90px">
+      <h1>还没开始</h1>
+      <p class="sub">先在首页写一句你想做什么，第一关才会有内容。</p>
+      <button class="btn-primary" style="background:#14161d;color:#fff" onclick="location.hash='#/'">回首页填一句</button>
+    </div>`;
+  }
+  const idx = Math.min(state.current, STEPS.length-1);
+  const step = STEPS[idx];
+  const st = state.steps[step.id];
+  const pct = Math.round(passedCount()/STEPS.length*100);
+
+  return `
+  <div class="view wrap">
+    <div class="flow">
+      <aside class="side">
+        <div class="side-title">流水线</div>
+        <div class="side-proj" title="${esc(state.project)}">${esc(state.project)}</div>
+        <div class="progress"><i style="width:${pct}%"></i></div>
+        <div class="step-list">
+          ${STEPS.map((s,i)=>{
+            const ss = state.steps[s.id].status;
+            const cls = ['step-item', i===idx?'on':'', ss==='passed'?'passed':''].join(' ').trim();
+            const mark = ss==='passed' ? '✓' : (i+1);
+            return `<button class="${cls}" onclick="gotoStep(${i})">
+              <span class="dot">${mark}</span><span class="lbl">${s.title}</span>
+            </button>`;
+          }).join('')}
+        </div>
+        <div class="side-foot">
+          <button onclick="resetAll()">重置进度</button>
+        </div>
+      </aside>
+
+      <section class="panel">
+        <div class="panel-head">
+          <span class="panel-n">STEP 0${idx+1}</span>
+          <h2>${step.title}</h2>
+        </div>
+        <div class="panel-meta">
+          <span>⏱ ${step.time}</span>
+          <span>📌 ${state.steps[step.id].status==='passed' ? '已通过' : '进行中'}</span>
+          <span>🎯 第 ${idx+1} / ${STEPS.length} 关</span>
+        </div>
+        <div class="panel-goal">${step.goal}</div>
+
+        <!-- ① 指令 -->
+        <div class="block">
+          <div class="block-head">
+            <span class="idx">1</span><h3>复制这条指令，交给你的 AI</h3>
+            <span class="hint">Claude / ChatGPT / Cursor 都行</span>
+          </div>
+          <div class="block-body">
+            <div class="prompt-box">
+              <button class="copy-btn" onclick="copyPrompt(this, '${step.id}')">复制</button>
+              <pre id="prompt-${step.id}">${esc(fillPrompt(step))}</pre>
+            </div>
+          </div>
+        </div>
+
+        <!-- ② 交作业 -->
+        <div class="block">
+          <div class="block-head">
+            <span class="idx">2</span><h3>把它给你的结果贴回来</h3>
+            <span class="hint">不评价你，只看结果</span>
+          </div>
+          <div class="block-body">
+            ${step.submits.map(f=>`
+              <div class="field">
+                <label for="f-${step.id}-${f.key}">${f.label}<span class="sub">${f.hint}</span></label>
+                ${f.rows===1
+                  ? `<input type="text" id="f-${step.id}-${f.key}" value="${esc(st[f.key]||'')}" oninput="setField('${step.id}','${f.key}',this.value)">`
+                  : `<textarea id="f-${step.id}-${f.key}" rows="${f.rows}" oninput="setField('${step.id}','${f.key}',this.value)">${esc(st[f.key]||'')}</textarea>`}
+              </div>`).join('')}
+          </div>
+        </div>
+
+        <!-- ③ 判定 -->
+        <div class="block">
+          <div class="block-head">
+            <span class="idx">3</span><h3>对照清单自检，然后出结论</h3>
+            <span class="hint">${CONFIG.judgeMode==='local' ? '本地规则判卷' : 'AI 判卷'}</span>
+          </div>
+          <div class="block-body">
+            <ul class="rubric">
+              ${step.rubric.map((r,i)=>{
+                const ck = st.checks && st.checks[i] ? 'ck' : '';
+                const on = st.checks && st.checks[i] ? 'checked' : '';
+                return `<li class="${ck}" onclick="toggleCheck(event,'${step.id}',${i})">
+                  <input type="checkbox" ${on} tabindex="-1">
+                  <span>${r}</span>
+                </li>`;
+              }).join('')}
+            </ul>
+            <div class="judge-bar">
+              <button class="btn-primary" style="background:#14161d;color:#fff;padding:11px 20px" onclick="judge('${step.id}')">生成结论</button>
+              <span class="note">判定依据只有两样：你勾了哪几条、证据有没有填。填「很好」「已完成」这种不算证据。</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="verdict-${step.id}">${renderVerdict(step, st)}</div>
+
+        <div class="panel-foot">
+          <button class="btn-ghost" ${idx===0?'disabled':''} onclick="gotoStep(${idx-1})">← 上一关</button>
+          <button class="btn-primary" style="background:#14161d;color:#fff"
+            ${st.status==='passed' && idx<STEPS.length-1 ? '' : 'disabled'}
+            onclick="gotoStep(${idx+1})">
+            ${idx===STEPS.length-1 ? '已是最后一关' : '下一关 →'}
+          </button>
+        </div>
+      </section>
+    </div>
+  </div>`;
+}
+
+/* ---------- 6. 判卷 ---------- */
+function renderVerdict(step, st){
+  const v = st.verdict;
+  if(!v) return '';
+  const failed = v.items.filter(i=>!i.pass);
+  const head = v.passed
+    ? `<div class="verdict pass"><div class="verdict-head">✓ 通过 · ${v.items.length - failed.length}/${v.items.length} 项达标</div>`
+    : `<div class="verdict fail"><div class="verdict-head">✗ 未通过 · ${failed.length} 项没过</div>`;
+  return `${head}
+    <div class="verdict-body">
+      <ul class="vlist">
+        ${v.items.map(i=>`<li><span class="mk ${i.pass?'ok':'no'}">${i.pass?'✓':'✗'}</span><span>${i.text}</span></li>`).join('')}
+      </ul>
+      ${failed.length ? `
+        <div class="remedy">
+          <label>把下面这条发回给 AI，让它只改没过的地方</label>
+          <pre id="remedy-${step.id}">${esc(v.remedy)}</pre>
+          <button class="btn-ghost" style="margin-top:8px;font-size:12.5px;padding:7px 12px" onclick="copyText(document.getElementById('remedy-${step.id}').textContent, this)">复制补救指令</button>
+        </div>` : `
+        <p style="margin:14px 0 0;font-size:13.5px;color:var(--success)">这一关的产出可以作为下一关的输入。继续。</p>`}
+    </div>
+  </div>`;
+}
+
+function judge(stepId){
+  const step = STEPS.find(s=>s.id===stepId);
+  const st = state.steps[stepId];
+  const items = step.rubric.map((text,i)=>({ text, pass: !!(st.checks && st.checks[i]) }));
+
+  // 证据检查：主产出字段必须有实质内容
+  const main = st[step.submits[0].key] || '';
+  const evidenceOk = main.trim().length >= 15;
+  if(!evidenceOk){
+    items.push({ text:'提交了实质内容（不少于 15 个字，不能只写「好了」）', pass:false });
+  }
+
+  const passed = items.every(i=>i.pass);
+  const firstFail = items.findIndex(i=>!i.pass);
+  const remedy = passed ? '' : step.remedy
+    .replace('{n}', String(firstFail + 1))
+    .replace('{item}', items[firstFail].text);
+
+  st.verdict = { passed, items, remedy, at: Date.now() };
+
+  // 状态推进：通过则解锁下一关
+  if(passed){
+    st.status = 'passed';
+    const i = STEPS.findIndex(s=>s.id===stepId);
+    if(i < STEPS.length-1){
+      const next = state.steps[STEPS[i+1].id];
+      if(next.status === 'locked') next.status = 'active';
+    }
+  }else{
+    st.status = 'active';
+  }
+  save();
+  route();
+}
+
+function toggleCheck(e, stepId, i){
+  e.preventDefault();
+  const st = state.steps[stepId];
+  st.checks = st.checks || {};
+  st.checks[i] = !st.checks[i];
+  save();
+  route();
+}
+
+/* ---------- 7. 交互辅助 ---------- */
+function gotoStep(i){
+  if(i < 0 || i >= STEPS.length) return;
+  const target = STEPS[i].id;
+  const st = state.steps[target];
+  if(st.status === 'locked'){
+    // 只能从已通过的那一关往后走一格
+    const prevPassed = i>0 && state.steps[STEPS[i-1].id].status === 'passed';
+    if(!prevPassed) return;
+    st.status = 'active';
+  }
+  state.current = i;
+  save();
+  route();
+}
+function setField(stepId, key, val){
+  state.steps[stepId][key] = val;
+  save();
+}
+function fillPrompt(step){
+  return step.prompt.replace(/\{\{project\}\}/g, state.project || '（在这里填你的项目）');
+}
+function copyPrompt(btn, stepId){
+  const step = STEPS.find(s=>s.id===stepId);
+  copyText(fillPrompt(step), btn);
+}
+function copyText(text, btn){
+  const done = ()=>{ if(!btn) return; const old = btn.textContent; btn.textContent='已复制'; btn.classList.add('ok'); setTimeout(()=>{btn.textContent=old; btn.classList.remove('ok');},1600); };
+  if(navigator.clipboard && window.isSecureContext){
+    navigator.clipboard.writeText(text).then(done).catch(()=>fallbackCopy(text, done));
+  }else fallbackCopy(text, done);
+}
+function fallbackCopy(text, done){
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.position='fixed'; ta.style.opacity='0';
+  document.body.appendChild(ta); ta.select();
+  try{ document.execCommand('copy'); done(); }catch(e){}
+  document.body.removeChild(ta);
+}
+function resetAll(){
+  if(!confirm('清空全部进度和已填内容？这一步不可撤销。')) return;
+  localStorage.removeItem(KEY);
+  state = loadState();
+  route();
+}
+function esc(s){
+  return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function bindFlow(){ /* 输入框用内联 oninput，无需额外绑定 */ }
+
+/* ---------- 8. 判卷标准页 ---------- */
+function viewStandard(){
+  return `<div class="view doc">
+    <h1>判卷标准</h1>
+    <p class="sub">这套流程能不能用，全看这一页写得够不够狠。</p>
+
+    <h2>一、只判清单，不判感觉</h2>
+    <p>每一关有一条固定的检查清单（rubric）。判定只做一件事：逐条看通过还是不通过。不允许出现「整体感觉不错」「继续加油」这类结论——它们对用户没用，还会把不合格的项目放过去。</p>
+
+    <h2>二、通过的三个必要条件</h2>
+    <table>
+      <tr><th style="width:26%">条件</th><th>说明</th></tr>
+      <tr><td>清单全过</td><td>这一关的每一条都必须勾上，少一条就不算过。</td></tr>
+      <tr><td>有实质证据</td><td>主产出字段至少 15 个字，且是结果本身，不是「已完成」「好了」。</td></tr>
+      <tr><td>结论可追溯</td><td>不通过时必须指出是第几条，并生成一条只针对那条的补救指令。</td></tr>
+    </table>
+
+    <h2>三、检查项怎么写才算合格</h2>
+    <ul>
+      <li><b>可验证</b>：写成「点开页面能看到标题」，不写「界面美观」。</li>
+      <li><b>可否定</b>：能明确判断不通过，比如「MVP 功能不超过 4 条」，数一下就知道。</li>
+      <li><b>只一条</b>：一句话只查一件事，避免「有测试且覆盖率达标」这种复合项。</li>
+    </ul>
+
+    <h2>四、不通过之后</h2>
+    <p>不给重写全文的建议，只给一条针对性的补救指令，用户原样发回给 AI 即可。这样既不会把已经做对的部分推倒，也不会让用户卡在原地不知道怎么改。</p>
+
+    <div class="callout">
+      <b>当前版本是本地规则判卷</b>：判定依据只有你勾选的项和填写的证据，不会真的读你贴进来的内容。要让它真正判卷，需要接一个模型接口——接口契约写在 README 里，代码里留了 <code>CONFIG.judgeMode = 'api'</code> 这个开关。
+    </div>
+
+    <h2>五、故意没做的部分</h2>
+    <ul>
+      <li>不做知识讲解：这个站不教你原理，只保证你不跑偏。</li>
+      <li>不做账号系统：进度存在你本机浏览器，换设备就没了。</li>
+      <li>不承诺「大厂级」：规模大、并发高、要审计的项目，流程救不了，这里也不假装能救。</li>
+    </ul>
+  </div>`;
+}
+
+/* ---------- 9. 关于页 ---------- */
+function viewAbout(){
+  return `<div class="view doc">
+    <h1>这东西到底在解决什么</h1>
+    <p class="sub">说清楚它是什么，也提前说清楚它做不到什么。</p>
+
+    <h2>它假设了三件事</h2>
+    <ol>
+      <li>你已经有一个 AI 能用（Claude、ChatGPT、Cursor 任选）。</li>
+      <li>你不会写代码，也不打算学。</li>
+      <li>你愿意照着做，而不是自己发明流程。</li>
+    </ol>
+    <p>三条都成立，它就有用。任何一条不成立，它都会变得很啰嗦。</p>
+
+    <h2>它和教程的根本区别</h2>
+    <p>教程解决「不知道怎么做」，它解决「不知道做对没有」。前者靠内容，后者靠判定。判定比内容难做，也更容易被糊弄，所以每一关的清单都写得尽量可数、可否证。</p>
+
+    <h2>它能做出什么水平的项目</h2>
+    <p>工程完整度上，能到「结构清楚、有验收、有评审、能上线、别人接手看得懂」。这在个人作品里已经属于上游。</p>
+    <p>但它不会让你做出高并发系统、通过安全审计、支撑百万用户。这类东西靠的是团队、预算和时间，不是流程。任何宣称能让你一周做出这种项目的说法，都值得怀疑。</p>
+
+    <h2>后面会长出来的东西</h2>
+    <ul>
+      <li>接真模型判卷：读你贴回来的内容，逐条给依据，而不是靠你自评。</li>
+      <li>每关留一份「常见翻车现场」，提前告诉你会怎么错。</li>
+      <li>项目模板：走完一遍，抽出一套骨架，下次直接复用。</li>
+    </ul>
+
+    <div class="callout">
+      这一版是静态站底层：所有逻辑都在前端，没有后端，没有数据库。要加判卷、账号、统计，得在后面接一层服务。
+    </div>
+  </div>`;
+}
+
+/* ---------- 10. 启动 ---------- */
+route();
+</script>
+</body>
+</html>
