@@ -890,7 +890,8 @@ function passedCount(set){
 const ROUTES = [
   { hash:'#/', label:'首页' },
   { hash:'#/flow', label:'流水线' },
-  { hash:'#/standard', label:'判卷标准' },
+  { hash:'#/audit', label:'体检' },
+  { hash:'#/standard', label:'标准' },
   { hash:'#/about', label:'关于' }
 ];
 function renderNav(){
@@ -903,10 +904,17 @@ function renderNav(){
 }
 function route(){
   const h = (location.hash || '#/').split('?')[0];
+  // 两条线各有自己的地址，互不干扰
+  if(h === '#/flow') state.mode = 'scratch';
+  else if(h === '#/audit') state.mode = 'audit';
   STEPS = MODES[state.mode] || MODES.scratch;
+  // 进到某条线时，当前这一关自动变成可操作
+  if(state.started && STEPS[state.current] && state.steps[STEPS[state.current].id].status === 'locked'){
+    state.steps[STEPS[state.current].id].status = 'active';
+  }
   renderNav();
   const app = document.getElementById('app');
-  if(h === '#/flow'){ app.innerHTML = viewFlow(); bindFlow(); }
+  if(h === '#/flow' || h === '#/audit'){ app.innerHTML = viewFlow(); bindFlow(); }
   else if(h === '#/standard'){ app.innerHTML = viewStandard(); }
   else if(h === '#/about'){ app.innerHTML = viewAbout(); }
   else { app.innerHTML = viewHome(); bindHome(); }
@@ -1030,19 +1038,23 @@ function startAudit(){
   if(state.steps['a1'].status === 'locked') state.steps['a1'].status = 'active';
   state.current = Math.min(state.cur.audit || 0, MODES.audit.length - 1);
   save();
-  location.hash = '#/flow';
+  location.hash = '#/audit';
   route();
 }
 
 /* ---------- 5. 流水线视图 ---------- */
 function viewFlow(){
   if(!state.started){
+    const isAudit = state.mode === 'audit';
     return `<div class="doc" style="text-align:center;padding-top:80px">
-      <h1>先选一条线</h1>
-      <p class="sub">从零做一个新项目，或者把手上已有的项目先体检一遍。两条线进度分开存，随时可以换。</p>
+      <h1>${isAudit ? '先认清手上的项目' : '先选一条线'}</h1>
+      <p class="sub">${isAudit ? '体检线只查现状，5 关，走完给你一份分级修复清单。' : '从零做一个新项目，或者把手上已有的项目先体检一遍。'}</p>
       <div class="dual">
-        <button class="btn-primary" style="background:#14161d;color:#fff" onclick="startProject()">从零开始做</button>
-        <button class="btn-ghost" onclick="startAudit()">给已有项目做体检</button>
+        ${isAudit
+          ? `<button class="btn-primary" style="background:#14161d;color:#fff" onclick="startAudit()">开始体检</button>
+             <button class="btn-ghost" onclick="location.hash='#/flow'">其实我想做新项目</button>`
+          : `<button class="btn-primary" style="background:#14161d;color:#fff" onclick="startProject()">从零开始做</button>
+             <button class="btn-ghost" onclick="location.hash='#/audit'">给已有项目做体检</button>`}
       </div>
     </div>`;
   }
@@ -1056,11 +1068,7 @@ function viewFlow(){
   <div class="view wrap">
     <div class="flow">
       <aside class="side">
-        <div class="side-title">当前模式</div>
-        <div class="mode-switch">
-          <button class="${state.mode==='scratch'?'on':''}" onclick="switchMode('scratch')">从零开始</button>
-          <button class="${state.mode==='audit'?'on':''}" onclick="switchMode('audit')">项目体检</button>
-        </div>
+        <div class="side-title">${state.mode==='audit' ? '项目体检 · 5 关' : '从零主线 · 8 关'}</div>
         <div class="side-proj" title="${esc(projLabel)}">${esc(projLabel)}</div>
         <div class="progress"><i style="width:${pct}%"></i></div>
         <div class="step-list">
@@ -1074,7 +1082,8 @@ function viewFlow(){
           }).join('')}
         </div>
         <div class="side-foot">
-          <button onclick="resetAll()">重置进度</button>
+          <button onclick="location.hash='${state.mode==='audit' ? '#/flow' : '#/audit'}'">${state.mode==='audit' ? '去主线' : '去体检'}</button>
+          <button onclick="resetAll()">重置</button>
         </div>
       </aside>
 
